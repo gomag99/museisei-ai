@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>無生成AI</title>
+<meta name="description" content="何を聞いても何も生成しないジョークのチャットAI。サイドバーに履歴、中央に挨拶と入力欄がある、よくあるAIチャット風の画面。質問を送ると長々と考えたあと、空っぽの回答が返ってくる。モデルと空白の品質の選択、停止、再無生成、料金プラン、ヘルプつき。ライトとダークに対応したパロディページ。">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d1d1f);--side:light-dark(#f4f4f5,#151517);--ink:light-dark(#1b1b1d,#ececee);--sub:light-dark(#636369,#a3a3ab);--line:light-dark(#dcdce0,#3a3a3f);--soft:light-dark(#eeeef0,#2c2c30);--box:light-dark(#fff,#28282b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;display:flex;overflow:hidden}
+button,textarea,select{font:inherit;color:inherit}
+button{background:none;border:0;border-radius:10px;min-height:44px;padding:0 12px;cursor:pointer}
+button:hover{background:var(--soft)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+[hidden]{display:none!important}
+.logo{display:inline-block;width:1em;height:1em;border:.13em dashed currentColor;border-radius:50%;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#side{width:264px;flex:none;background:var(--side);display:flex;flex-direction:column;padding:12px;gap:2px}
+#side button{text-align:left;width:100%}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;padding:6px 12px 12px}
+#side small{color:var(--sub);font-size:13px;padding:14px 12px 4px}
+#hist{flex:1;overflow-y:auto}
+#hist button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+#hist .on{background:var(--soft)}
+#shade{display:none}
+@media(max-width:760px){
+#side{position:fixed;inset:0 auto 0 0;z-index:3;width:280px;visibility:hidden;transform:translateX(-100%);transition:transform .2s,visibility .2s}
+.open #side{visibility:visible;transform:none}
+.open #shade{display:block;position:fixed;inset:0;z-index:2;background:#0007}
+}
+@media(min-width:761px){#menu{display:none}}
+</style>
+<nav id="side" aria-label="サイドバー">
+<div class="brand"><span class="logo"></span>無生成AI</div>
+<button id="new">＋ 新しいチャット</button>
+<small>最近の無</small>
+<div id="hist"></div>
+<button data-d="plan">プランをアップグレード</button>
+<button data-d="help">ヘルプ</button>
+</nav>
+<div id="shade"></div>
+
+<style>
+main{flex:1;display:flex;flex-direction:column;height:100%}
+header{display:flex;align-items:center;gap:4px;padding:8px 12px}
+select{border:0;background:var(--bg);border-radius:10px;min-height:44px;padding:0 8px;font-weight:600;font-size:16px;cursor:pointer}
+#log{flex:1;overflow-y:auto;padding:12px 16px 24px}
+.empty #log{display:none}
+.empty main{padding-bottom:12vh}
+.empty #hello{margin-top:auto}
+.empty .foot{margin-bottom:auto}
+#hello{display:none;text-align:center;font-size:clamp(24px,5vw,34px);line-height:1.3;padding:0 16px 26px}
+.empty #hello{display:block}
+#hello .logo{vertical-align:-.1em;margin-right:.4em}
+.row{max-width:740px;margin:0 auto 22px}
+.q{display:flex;justify-content:flex-end}
+.q span{background:var(--soft);border-radius:20px;padding:10px 18px;max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere}
+.think{color:var(--sub);display:flex;align-items:center;gap:10px}
+.think .logo{animation:sp 2.4s linear infinite}
+@keyframes sp{to{transform:rotate(1turn)}}
+.cur{display:inline-block;width:.55em;height:1.15em;background:var(--ink);vertical-align:middle;animation:bl 1s steps(2) infinite}
+@keyframes bl{50%{opacity:0}}
+details{color:var(--sub);font-size:15px}
+summary{cursor:pointer;min-height:32px}
+details ol{margin:2px 0 8px;padding-left:1.6em}
+.void{height:64px}
+.acts{display:flex;flex-wrap:wrap;margin-left:-10px;color:var(--sub);font-size:14px}
+.acts button{padding:0 10px}
+.foot{padding:0 16px 10px;width:100%}
+form{max-width:740px;margin:auto;background:var(--box);border:1px solid var(--line);border-radius:26px;padding:12px 12px 10px 18px;box-shadow:0 4px 18px #0000000f}
+textarea:focus-visible,select:focus-visible{outline:0}
+select:focus-visible{background:var(--soft)}
+textarea{display:block;width:100%;border:0;outline:0;background:none;resize:none;font-size:16px;max-height:180px;padding:4px 0}
+.bar select{background:none;color:var(--ink)}
+.bar option{background:var(--box)}
+.bar{display:flex;align-items:center;justify-content:space-between;color:var(--sub);font-size:14px}
+#go{width:44px;height:44px;padding:0;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center}
+#go:disabled{opacity:.3;cursor:default}
+#sug{display:none;flex-wrap:wrap;justify-content:center;gap:8px;max-width:740px;margin:16px auto 0}
+.empty #sug{display:flex}
+#sug button{border:1px solid var(--line);border-radius:99px;padding:0 16px;font-size:15px}
+.note{text-align:center;font-size:13px;color:var(--sub);margin:8px 0 0}
+</style>
+<main>
+<header><button id="menu" aria-label="メニューを開く"><svg width="20" height="20" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 6h16M2 13h10"/></svg></button>
+<select id="m" aria-label="モデル"><option value="1">無 mini</option><option value="2" selected>無 標準</option><option value="4">無 Pro</option></select></header>
+<div id="log" aria-live="polite"></div>
+<div id="hello"><span class="logo"></span><span id="hi">何も手伝えません</span></div>
+<div class="foot">
+<form id="f">
+<textarea id="t" rows="1" placeholder="無生成AIに質問する" aria-label="質問"></textarea>
+<div class="bar"><label>空白の品質 <select id="k"><option>低</option><option selected>標準</option><option>高</option><option>最高</option><option>8K</option><option>ロスレス</option></select></label><button id="go" aria-label="送信"></button></div>
+</form>
+<div id="sug"></div>
+<p class="note">無生成AIは間違えません。入力はどこにも送信されません。</p>
+</div>
+</main>
+
+<style>
+dialog{border:1px solid var(--line);border-radius:22px;background:var(--box);color:var(--ink);padding:24px;width:min(680px,calc(100vw - 32px));max-height:86vh}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 16px;font-size:24px}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.plans div{border:1px solid var(--line);border-radius:16px;padding:16px}
+.plans strong{display:block;font-size:28px}
+dl{margin:0}dt{font-weight:700}dd{margin:0 0 14px;color:var(--sub)}
+.x{display:block;margin:16px 0 0 auto;background:var(--ink)!important;color:var(--bg);padding:0 20px}
+</style>
+<dialog id="plan" aria-label="料金プラン"><h2>プランをアップグレード</h2><div class="plans">
+<div>無料<strong>0円</strong>何も生成されません。</div>
+<div>無 Pro<strong>0円</strong>何も生成されないうえに、長く待てます。</div>
+<div>法人<strong>応相無</strong>御社の業務を一切効率化しません。</div>
+</div><button class="x">現状維持</button></dialog>
+<dialog id="help" aria-label="ヘルプ"><h2>ヘルプ</h2><dl>
+<dt>生成AIとは何が違うんですか？</dt><dd>生成しません。</dd>
+<dt>考えている間は何をしているんですか？</dt><dd>待っています。</dd>
+<dt>本当にAIなんですか？</dt><dd>空白に特化したAIです。</dd>
+<dt>空白の品質を上げると何が変わりますか？</dt><dd>より上質な空白を感じられます。</dd>
+<dt>ハルシネーションは起きますか？</dt><dd>0%です。正答率も0%です。</dd>
+<dt>宿題に使えますか？</dt><dd>はい。白紙で提出できます。</dd>
+<dt>これは何ですか？</dt><dd>ジョークサイトです。実在のAIサービスとは関係ありません。</dd>
+</dl><button class="x">何も解決しなかった</button></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i),B=document.body,log=$('log'),t=$('t'),m=$('m'),k=$('k'),go=$('go');
+const steps=['質問を読まずに理解しています','考えています','考えすぎています','答えを思いつきました','思いついた答えを捨てています','何もないことを確認しています','無を最適化しています','余白を整えています'];
+const ideas=['人生の意味を教えて','読書感想文を書いて','円周率を最後まで','コードを直して'];
+const his=['何も手伝えません','今日は何もしません','ご用件は伺うだけです','無から無を生みます'];
+const up='<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4M5 9l5-5 5 5"/></svg>',sq='<svg width="20" height="20"><rect x="5" y="5" width="10" height="10" rx="2" fill="currentColor"/></svg>';
+const slow={'低':.75,'標準':1,'高':1.15,'最高':1.3,'8K':1.5,'ロスレス':1.7};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+let chats=[],cur=-1,run=0,busy=false;
+const el=(tag,cls,txt)=>{const e=document.createElement(tag);e.className=cls||'';e.textContent=txt||'';return e};
+const btn=(txt,fn)=>{const b=el('button','',txt);b.type='button';b.onclick=()=>fn(b);return b};
+const down=()=>{log.scrollTop=log.scrollHeight};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const save=()=>window.claude?.hot?.snapshot?.(()=>({chats,cur,t:t.value,m:m.value,k:k.value}));
+function ui(){
+  go.innerHTML=busy?sq:up;go.setAttribute('aria-label',busy?'停止':'送信');go.disabled=!busy&&!t.value.trim();
+  t.style.height='auto';t.style.height=t.scrollHeight+'px';
+}
+function done(a,r){
+  const d=el('details'),o=el('ol');
+  d.append(el('summary','',r.stop?'停止しました（結果は同じです）':`${r.s}秒間考えました・空白の品質：${r.k||'標準'}`));
+  r.p.forEach(x=>o.append(el('li','',x)));d.append(o);
+  const v=el('div','void');v.setAttribute('role','img');v.setAttribute('aria-label','空の回答');
+  const c=el('div','acts');
+  c.append(btn('コピー',b=>{b.textContent='コピーするものがありません'}),
+    btn('再無生成',()=>{if(!busy)think(a,r)}),
+    btn('よくない回答',b=>{b.textContent='仕様です'}));
+  a.replaceChildren(d,v,c);
+}
+async function think(a,r){
+  const id=++run,t0=Date.now();busy=true;r.p=[];r.k=k.value;r.stop=true;ui();
+  const w=el('div','think'),s=el('span');w.append(el('span','logo'),s);a.replaceChildren(w);
+  const pick=steps.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).slice(0,+m.value+Math.round(rnd(.5,2.49)));
+  // 1段階の待ち時間 = 基本 × 品質 × 文字数（200文字で1.5倍、それ以上は同じ） × ランダム
+  const base=1100*(slow[r.k]||1)*(1+Math.min([...r.q].length,200)/400);
+  for(const [,x] of pick){r.p.push(x);s.textContent=x+'…';down();await wait(base*rnd(.4,1.8));if(id!==run)return}
+  r.s=((Date.now()-t0)/1000).toFixed(1);
+  a.replaceChildren(el('span','cur'));await wait(rnd(700,3200));if(id!==run)return;
+  r.stop=false;busy=false;done(a,r);ui();down();save();
+}
+function row(r){
+  const q=el('div','row q');q.append(el('span','',r.q));
+  const a=el('div','row');log.append(q,a);return a;
+}
+function halt(){run++;busy=false}
+function show(i){
+  halt();cur=i;log.replaceChildren();B.classList.toggle('empty',i<0);B.classList.remove('open');
+  if(i<0)$('hi').textContent=his[Math.floor(Math.random()*his.length)];
+  else chats[i].forEach(r=>done(row(r),r));
+  list();ui();down();save();
+}
+function list(){
+  $('hist').replaceChildren(...chats.map((c,i)=>{const b=btn(c[0].q,()=>show(i));if(i===cur)b.className='on';return b}).reverse());
+}
+function send(q){
+  q=q.trim();if(!q||busy)return;
+  if(cur<0){chats.push([]);cur=chats.length-1;B.classList.remove('empty')}
+  const r={q,p:[],s:0};chats[cur].push(r);t.value='';list();think(row(r),r);save();
+}
+$('f').onsubmit=e=>{e.preventDefault();if(busy)show(cur);else send(t.value)};
+t.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();send(t.value)}};
+t.oninput=m.onchange=k.onchange=()=>{ui();save()};
+$('new').onclick=()=>show(-1);
+$('menu').onclick=()=>B.classList.add('open');
+$('shade').onclick=()=>B.classList.remove('open');
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{B.classList.remove('open');$(b.dataset.d).showModal()});
+document.querySelectorAll('.x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+ideas.forEach(x=>$('sug').append(btn(x,()=>send(x))));
+const start=d=>{
+  chats=Array.isArray(d?.chats)?d.chats:[];t.value=d?.t||'';if(d?.m)m.value=d.m;if(d?.k)k.value=d.k;
+  show(chats[d?.cur]?d.cur:-1);
+};
+const h=window.claude?.hot;
+h?.ready?h.ready(start):start(h?.data);
+}
+</script>
+</body>
+</html>
